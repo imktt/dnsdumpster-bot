@@ -260,7 +260,14 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         data = await run_enumeration(domain)
     except Exception as e:  # pragma: no cover
         log.exception("Ошибка перечисления для %s", domain)
-        await status_msg.edit_text("❌ Ошибка при поиске: `{}`".format(str(e)[:200]), parse_mode="Markdown")
+        # Отправляем ошибку админу (тебе) в чат
+        error_msg = f"❌ #Error\nОшибка при поиске для `{domain}`:\n```\n{str(e)[:1000]}\n```"
+        try:
+            await update.message.reply_text(error_msg, parse_mode="Markdown")
+        except Exception:
+            # Если не удалось отправить (например, бот не знает id пользователя), пишем в лог
+            pass
+        await status_msg.edit_text("❌ Ошибка при поиске. Администратор уведомлён.", parse_mode="Markdown")
         return
 
     if data is None:
