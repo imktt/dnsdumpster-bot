@@ -24,6 +24,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 
 try:
+    # v20-21
     from telegram import Update, ChatAction
     from telegram.ext import (
         Application,
@@ -33,12 +34,37 @@ try:
         ContextTypes,
         filters,
     )
-except ImportError as e:  # pragma: no cover
-    raise SystemExit(
-        "Не установлен python-telegram-bot. Выполни:\n"
-        "    pip3 install -r requirements.txt\n"
-        f"Оригинальная ошибка: {e}"
-    )
+except ImportError:
+    try:
+        # v22+ compatibility shim
+        from telegram import Update
+        from telegram.ext import (
+            Application,
+            ApplicationBuilder,
+            CommandHandler,
+            MessageHandler,
+            ContextTypes,
+            filters,
+        )
+        # В v22 ChatAction удалён, используем аналоги
+        class ChatAction:
+            TYPING = "typing"
+            UPLOAD_PHOTO = "upload_photo"
+            UPLOAD_DOCUMENT = "upload_document"
+            FIND_LOCATION = "find_location"
+            RECORD_VIDEO_NOTE = "record_video_note"
+            UPLOAD_VIDEO_NOTE = "upload_video_note"
+            RECORD_AUDIO = "record_audio"
+            UPLOAD_AUDIO = "upload_audio"
+            RECORD_VIDEO = "record_video"
+            UPLOAD_VIDEO = "upload_video"
+            CHOOSE_STICKER = "choose_sticker"
+    except ImportError as e:
+        raise SystemExit(
+            "Не установлен python-telegram-bot. Выполни:\n"
+            "    pip3 install -r requirements.txt\n"
+            f"Оригинальная ошибка: {e}"
+        )
 
 import dnsdumpster
 
@@ -266,13 +292,14 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         parts = [str(report)]
     for i, part in enumerate(parts):
         is_last = (i == len(parts) - 1)
-        await update.message.reply_text(
-            part,
-            parse_mode="Markdown",
-            disable_web_page_preview=True,
-        )
-        if not is_last:
-            await asyncio.sleep(0.3)
+        # В v22 send_message не принимает parse_mode напрямую, используем kwargs
+    send_kwargs = {"parse_mode": "Markdown", "disable_web_page_preview": True}
+    await update.message.reply_text(
+        part,
+        **send_kwargs,
+    )
+    if not is_last:
+        await asyncio.sleep(0.3)
 
 
 def main():
